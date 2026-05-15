@@ -25,5 +25,21 @@ doc/api/
 *.js.deps
 *.js.map
 
+# Cursor AI
+.cursor/
+
+# VSCode
+.vscode/
+
+# macOS
+.DS_Store
+
+# Env
+.env
+
+# Firebase
+google-services.json
+GoogleService-Info.plist
+
 .flutter-plugins
 .flutter-plugins-dependencies
