@@ -1,29 +1,17 @@
-# เงินพอมั้ย
+# ngoen_por_mai
 
-แอพจัดการหนี้และรายจ่ายรายเดือน
-ช่วยติดตามวันครบกำหนด ยอดค้างจ่าย และสรุปรายงานการเงินแบบเข้าใจง่าย
+A new Flutter project.
 
-## Features
+## Getting Started
 
-- Dashboard สรุปรายจ่าย
-- Calendar วันครบกำหนด
-- รายการหนี้
-- รายงานรายเดือน
-- แจ้งเตือนก่อนครบกำหนด
-- เชื่อม Google Sheets
+This project is a starting point for a Flutter application.
 
-## Tech Stack
+A few resources to get you started if this is your first Flutter project:
 
-- Flutter
-- Provider
-- GoRouter
-- Google Sheets API
-- Shared Preferences
+- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
+- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
+- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
 
-## Brand
-
-Created by MoodLab
-
-## Status
-
-🚧 In Development
+For help getting started with Flutter development, view the
+[online documentation](https://docs.flutter.dev/), which offers tutorials,
+samples, guidance on mobile development, and a full API reference.
