@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_shell.dart';
 import '../core/theme/app_theme.dart';
-import '../features/dashboard/dashboard_page.dart';
 
 class NgoenPorMaiApp extends StatelessWidget {
   const NgoenPorMaiApp({super.key});
@@ -15,7 +15,7 @@ class NgoenPorMaiApp extends StatelessWidget {
 
       theme: AppTheme.lightTheme,
 
-      home: const DashboardPage(),
+      home: const AppShell(),
     );
   }
 }

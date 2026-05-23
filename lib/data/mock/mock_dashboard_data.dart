@@ -3,6 +3,8 @@ import '../models/debt_payment.dart';
 class MockDashboardData {
   const MockDashboardData._();
 
+  static const income = 80000;
+
   static const debtPayments = [
     DebtPayment(
       id: 'net-true',
