@@ -25,7 +25,7 @@ class NgoenPorMaiApp extends StatelessWidget {
       ],
       child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
-        title: 'เงินพอไหม',
+        title: 'เงินพอมั้ย',
         theme: AppTheme.lightTheme,
         locale: const Locale('th'),
         supportedLocales: const [Locale('th')],

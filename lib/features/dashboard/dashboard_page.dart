@@ -64,7 +64,7 @@ class DashboardPage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         DashboardHeader(
-                          title: 'เงินพอไหม',
+                          title: 'เงินพอมั้ย',
                           subtitle: MonthUtils.thaiMonthYear(),
                           lightText: true,
                         ),
