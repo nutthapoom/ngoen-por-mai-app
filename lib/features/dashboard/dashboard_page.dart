@@ -47,73 +47,79 @@ class DashboardPage extends StatelessWidget {
                   ),
                 ),
               ),
-              SingleChildScrollView(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    top: topPadding + 20,
-                    left: 16,
-                    right: 16,
-                    bottom: 24,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      DashboardHeader(
-                        title: 'เงินพอไหม',
-                        subtitle: MonthUtils.thaiMonthYear(),
-                        lightText: true,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'รู้ก่อนจ่าย ไม่พลาดหนี้',
-                        style: Theme.of(context).textTheme.bodyMedium
-                            ?.copyWith(
-                              color: Colors.white.withValues(alpha: 0.9),
-                              fontWeight: FontWeight.w500,
+              RefreshIndicator(
+                color: Colors.white,
+                backgroundColor: AppColors.primary,
+                onRefresh: provider.refresh,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: topPadding + 20,
+                      left: 16,
+                      right: 16,
+                      bottom: 24,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        DashboardHeader(
+                          title: 'เงินพอไหม',
+                          subtitle: MonthUtils.thaiMonthYear(),
+                          lightText: true,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'รู้ก่อนจ่าย ไม่พลาดหนี้',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: Colors.white.withValues(alpha: 0.9),
+                                fontWeight: FontWeight.w500,
+                              ),
+                        ),
+                        const SizedBox(height: 20),
+                        MainSummaryCard(
+                          income: provider.currentIncome?.amount.round() ?? 0,
+                          totalDebt: provider.totalDebt.round(),
+                          paidAmount: provider.paidAmount.round(),
+                          remainingAmount: provider.remainingIncome.round(),
+                        ),
+                        const SizedBox(height: 16),
+                        QuickStatsRow(
+                          stats: [
+                            QuickStatData(
+                              title: 'ต้องจ่ายเดือนนี้',
+                              amount: provider.monthlyPayable.round(),
+                              icon: Icons.receipt_long_rounded,
+                              color: AppColors.primary,
                             ),
-                      ),
-                      const SizedBox(height: 20),
-                      MainSummaryCard(
-                        income: provider.currentIncome?.amount.round() ?? 0,
-                        totalDebt: provider.totalDebt.round(),
-                        paidAmount: provider.paidAmount.round(),
-                        remainingAmount: provider.remainingIncome.round(),
-                      ),
-                      const SizedBox(height: 16),
-                      QuickStatsRow(
-                        stats: [
-                          QuickStatData(
-                            title: 'ต้องจ่ายเดือนนี้',
-                            amount: provider.monthlyPayable.round(),
-                            icon: Icons.receipt_long_rounded,
-                            color: AppColors.primary,
-                          ),
-                          QuickStatData(
-                            title: 'จ่ายแล้ว',
-                            amount: provider.paidAmount.round(),
-                            icon: Icons.check_circle_rounded,
-                            color: AppColors.success,
-                          ),
-                          QuickStatData(
-                            title: 'เลยกำหนด',
-                            amount: provider.overdueAmount.round(),
-                            icon: Icons.warning_rounded,
-                            color: AppColors.danger,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      _IncomeBanner(
-                        remaining: provider.remainingIncome,
-                        insight: provider.insightText,
-                        isEnough: provider.isMoneyEnough,
-                      ),
-                      const SizedBox(height: 20),
-                      UpcomingDebtList(
-                        debts: provider.upcomingDebts,
-                        onDebtTap: (id) => context.push('/debt/$id'),
-                      ),
-                    ],
+                            QuickStatData(
+                              title: 'จ่ายแล้ว',
+                              amount: provider.paidAmount.round(),
+                              icon: Icons.check_circle_rounded,
+                              color: AppColors.success,
+                            ),
+                            QuickStatData(
+                              title: 'เลยกำหนด',
+                              amount: provider.overdueAmount.round(),
+                              icon: Icons.warning_rounded,
+                              color: AppColors.danger,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _IncomeBanner(
+                          remaining: provider.remainingIncome,
+                          insight: provider.insightText,
+                          isEnough: provider.isMoneyEnough,
+                        ),
+                        const SizedBox(height: 20),
+                        UpcomingDebtList(
+                          debts: provider.upcomingDebts,
+                          onDebtTap: (id) => context.push('/debt/$id'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -151,7 +157,9 @@ class _IncomeBanner extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            isEnough ? Icons.sentiment_satisfied_alt_rounded : Icons.warning_amber_rounded,
+            isEnough
+                ? Icons.sentiment_satisfied_alt_rounded
+                : Icons.warning_amber_rounded,
             color: color,
           ),
           const SizedBox(width: 12),
