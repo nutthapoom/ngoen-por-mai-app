@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../data/models/debt_payment.dart';
+import '../../../core/utils/currency_formatter.dart';
+import '../../../data/models/debt_with_payment.dart';
+import '../../../shared/widgets/status_badge.dart';
 
 class UpcomingDebtList extends StatelessWidget {
-  const UpcomingDebtList({required this.debts, super.key});
+  const UpcomingDebtList({
+    required this.debts,
+    this.onDebtTap,
+    super.key,
+  });
 
-  final List<DebtPayment> debts;
+  final List<DebtWithPayment> debts;
+  final ValueChanged<String>? onDebtTap;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final visibleDebts = debts.take(5).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -24,23 +30,35 @@ class UpcomingDebtList extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        Column(
-          children: [
-            for (final debt in visibleDebts) ...[
-              _DebtPaymentCard(debt: debt),
-              if (debt != visibleDebts.last) const SizedBox(height: 12),
+        if (debts.isEmpty)
+          Text(
+            'ไม่มีรายการใกล้ถึงกำหนด',
+            style: textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          )
+        else
+          Column(
+            children: [
+              for (final debt in debts) ...[
+                _DebtPaymentCard(
+                  debt: debt,
+                  onTap: onDebtTap == null ? null : () => onDebtTap!(debt.id),
+                ),
+                if (debt != debts.last) const SizedBox(height: 12),
+              ],
             ],
-          ],
-        ),
+          ),
       ],
     );
   }
 }
 
 class _DebtPaymentCard extends StatelessWidget {
-  const _DebtPaymentCard({required this.debt});
+  const _DebtPaymentCard({required this.debt, this.onTap});
 
-  final DebtPayment debt;
+  final DebtWithPayment debt;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +68,7 @@ class _DebtPaymentCard extends StatelessWidget {
       color: Colors.white,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
-        onTap: () {},
+        onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Container(
           width: double.infinity,
@@ -68,37 +86,24 @@ class _DebtPaymentCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              _DebtIcon(color: debt.statusColor),
+              _DebtIcon(color: debt.status.color),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            debt.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodyLarge?.copyWith(
-                              color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        _StatusBadge(
-                          label: debt.statusText,
-                          color: debt.statusColor,
-                        ),
-                      ],
+                    Text(
+                      debt.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodyLarge?.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       debt.category,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: textTheme.labelMedium?.copyWith(
                         color: AppColors.textSecondary,
                         fontWeight: FontWeight.w600,
@@ -107,61 +112,36 @@ class _DebtPaymentCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       debt.dueDateText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: textTheme.bodySmall?.copyWith(
                         color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 12),
-              Flexible(
-                flex: 0,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 112),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      _formatAmount(debt.amount),
-                      maxLines: 1,
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0,
-                      ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  StatusBadge(
+                    label: debt.status.label,
+                    color: debt.status.color,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    CurrencyFormatter.format(debt.amount),
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                ),
+                ],
               ),
             ],
           ),
         ),
       ),
     );
-  }
-
-  String _formatAmount(double amount) {
-    final value = amount % 1 == 0
-        ? amount.toStringAsFixed(0)
-        : amount.toStringAsFixed(2);
-    final parts = value.split('.');
-    final digits = parts.first;
-    final buffer = StringBuffer();
-
-    for (var i = 0; i < digits.length; i += 1) {
-      final positionFromEnd = digits.length - i;
-      buffer.write(digits[i]);
-      if (positionFromEnd > 1 && positionFromEnd % 3 == 1) {
-        buffer.write(',');
-      }
-    }
-
-    final decimal = parts.length > 1 ? '.${parts.last}' : '';
-    return '${buffer.toString()}$decimal บาท';
   }
 }
 
@@ -180,34 +160,6 @@ class _DebtIcon extends StatelessWidget {
         borderRadius: BorderRadius.circular(15),
       ),
       child: Icon(Icons.receipt_long_rounded, color: color, size: 22),
-    );
-  }
-}
-
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        style: textTheme.labelSmall?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
     );
   }
 }
