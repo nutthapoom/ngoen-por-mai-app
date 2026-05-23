@@ -1,0 +1,16 @@
+---
+description: Do not add or update automated tests in this project for now
+alwaysApply: true
+---
+
+# Testing policy
+
+This project does **not** require automated tests at this stage.
+
+When implementing features or fixes:
+
+- Do **not** add new test files
+- Do **not** expand or update existing tests unless the user explicitly asks
+- Focus on application code only
+
+If the user later asks for tests, follow their instructions for that task only.
