@@ -1,25 +1,19 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
-
-class DebtItemData {
-  const DebtItemData({
-    required this.title,
-    required this.dueText,
-    required this.amount,
-    required this.statusText,
-  });
-
-  final String title;
-  final String dueText;
-  final String amount;
-  final String statusText;
-}
+import '../../../core/utils/currency_formatter.dart';
+import '../../../data/models/debt_with_payment.dart';
+import '../../../shared/widgets/status_badge.dart';
 
 class UpcomingDebtList extends StatelessWidget {
-  const UpcomingDebtList({required this.debts, super.key});
+  const UpcomingDebtList({
+    required this.debts,
+    this.onDebtTap,
+    super.key,
+  });
 
-  final List<DebtItemData> debts;
+  final List<DebtWithPayment> debts;
+  final ValueChanged<String>? onDebtTap;
 
   @override
   Widget build(BuildContext context) {
@@ -29,115 +23,143 @@ class UpcomingDebtList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'หนี้ที่ใกล้ถึงกำหนด',
+          'รายการใกล้ถึงกำหนด',
           style: textTheme.titleMedium?.copyWith(
             color: AppColors.textPrimary,
             fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 12),
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.card,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
+        if (debts.isEmpty)
+          Text(
+            'ไม่มีรายการใกล้ถึงกำหนด',
+            style: textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          )
+        else
+          Column(
             children: [
-              for (var index = 0; index < debts.length; index++) ...[
-                _DebtTile(debt: debts[index]),
-                if (index != debts.length - 1)
-                  const Divider(
-                    height: 1,
-                    indent: 16,
-                    endIndent: 16,
-                    color: AppColors.border,
-                  ),
+              for (final debt in debts) ...[
+                _DebtPaymentCard(
+                  debt: debt,
+                  onTap: onDebtTap == null ? null : () => onDebtTap!(debt.id),
+                ),
+                if (debt != debts.last) const SizedBox(height: 12),
               ],
             ],
           ),
-        ),
       ],
     );
   }
 }
 
-class _DebtTile extends StatelessWidget {
-  const _DebtTile({required this.debt});
+class _DebtPaymentCard extends StatelessWidget {
+  const _DebtPaymentCard({required this.debt, this.onTap});
 
-  final DebtItemData debt;
+  final DebtWithPayment debt;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: AppColors.danger.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(
-              Icons.receipt_long_rounded,
-              color: AppColors.danger,
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  debt.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodyLarge?.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  debt.dueText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                debt.amount,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                debt.statusText,
-                style: textTheme.labelSmall?.copyWith(
-                  color: AppColors.warning,
-                  fontWeight: FontWeight.w600,
-                ),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.025),
+                blurRadius: 14,
+                offset: const Offset(0, 8),
               ),
             ],
           ),
-        ],
+          child: Row(
+            children: [
+              _DebtIcon(color: debt.status.color),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      debt.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodyLarge?.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      debt.category,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      debt.dueDateText,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  StatusBadge(
+                    label: debt.status.label,
+                    color: debt.status.color,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    CurrencyFormatter.format(debt.amount),
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
+    );
+  }
+}
+
+class _DebtIcon extends StatelessWidget {
+  const _DebtIcon({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Icon(Icons.receipt_long_rounded, color: color, size: 22),
     );
   }
 }
