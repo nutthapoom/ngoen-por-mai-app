@@ -30,7 +30,7 @@ class DashboardHeader extends StatelessWidget {
         Text(
           subtitle,
           style: textTheme.bodyMedium?.copyWith(
-            color: AppColors.textSecondary,
+            color: const Color.fromARGB(255, 255, 255, 255),
             fontWeight: FontWeight.w500,
           ),
         ),
