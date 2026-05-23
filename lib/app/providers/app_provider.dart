@@ -7,6 +7,7 @@ import '../../data/models/debt.dart';
 import '../../data/models/debt_type.dart';
 import '../../data/models/debt_with_payment.dart';
 import '../../data/models/income.dart';
+import '../../data/models/month_trend_point.dart';
 import '../../data/models/payment.dart';
 import '../../data/models/payment_status.dart';
 import '../../data/repositories/local_finance_repository.dart';
@@ -25,9 +26,12 @@ class AppProvider extends ChangeNotifier {
 
   List<Debt> debts = [];
   List<Payment> payments = [];
+  List<Payment> allPayments = [];
   Income? currentIncome;
 
-  String get currentMonth => MonthUtils.currentMonthKey();
+  String _selectedMonthKey = MonthUtils.currentMonthKey();
+
+  String get selectedMonth => _selectedMonthKey;
 
   Future<void> initialize() async {
     try {
@@ -47,21 +51,34 @@ class AppProvider extends ChangeNotifier {
 
   Future<void> refresh() async {
     debts = await _repository.getDebts();
-    payments = await _repository.getPaymentsForMonth(currentMonth);
-    currentIncome = await _repository.getIncomeForMonth(currentMonth);
+    payments = await _repository.getPaymentsForMonth(selectedMonth);
+    allPayments = await _repository.getAllPayments();
+    currentIncome = await _repository.getIncomeForMonth(selectedMonth);
     notifyListeners();
+  }
+
+  Future<void> setSelectedMonth(String monthKey) async {
+    if (_selectedMonthKey == monthKey) {
+      return;
+    }
+
+    _selectedMonthKey = monthKey;
+    notifyListeners();
+    await refresh();
   }
 
   List<DebtWithPayment> get activeDebtItems {
     final items = <DebtWithPayment>[];
 
+    final referenceDate = MonthUtils.referenceDateForMonth(selectedMonth);
+
     for (final debt in debts.where((d) => d.active)) {
       final payment = payments.firstWhere(
         (item) => item.debtId == debt.id,
         orElse: () => Payment(
-          id: '${debt.id}-$currentMonth',
+          id: '${debt.id}-$selectedMonth',
           debtId: debt.id,
-          month: currentMonth,
+          month: selectedMonth,
           amount: debt.defaultAmount,
           status: PaymentStatus.unpaid,
           updatedAt: DateTime.now(),
@@ -71,6 +88,7 @@ class AppProvider extends ChangeNotifier {
       final resolvedStatus = PaymentStatusResolver.resolve(
         debt: debt,
         storedStatus: payment.status,
+        referenceDate: referenceDate,
       );
 
       items.add(
@@ -189,21 +207,31 @@ class AppProvider extends ChangeNotifier {
     return sorted.take(5).toList();
   }
 
-  List<double> get lastSixMonthTrend {
-    final current = DateTime.now();
-    return List<double>.generate(6, (index) {
-      final monthDate = DateTime(current.year, current.month - (5 - index));
-      final monthKey =
-          '${monthDate.year}-${monthDate.month.toString().padLeft(2, '0')}';
-      final monthPayments = payments.where((p) => p.month == monthKey);
+  double expenseTotalForMonth(String monthKey) {
+    final stored =
+        allPayments.where((payment) => payment.month == monthKey).toList();
+    if (stored.isNotEmpty) {
+      return stored.fold<double>(0, (sum, payment) => sum + payment.amount);
+    }
 
-      if (monthPayments.isEmpty) {
-        final factor = 0.75 + (index * 0.05);
-        return totalDebt * factor;
-      }
+    if (monthKey == selectedMonth) {
+      return totalDebt;
+    }
 
-      return monthPayments.fold<double>(0, (sum, p) => sum + p.amount);
-    });
+    return debts
+        .where((debt) => debt.active)
+        .fold<double>(0, (sum, debt) => sum + debt.defaultAmount);
+  }
+
+  List<MonthTrendPoint> get lastSixMonthTrendPoints {
+    return MonthUtils.lastNMonths(6).map((monthDate) {
+      final monthKey = MonthUtils.monthKeyFromDate(monthDate);
+      return MonthTrendPoint(
+        monthKey: monthKey,
+        label: MonthUtils.thaiMonthShort(monthDate),
+        amount: expenseTotalForMonth(monthKey),
+      );
+    }).toList();
   }
 
   DebtWithPayment? findDebtItem(String debtId) {
@@ -217,7 +245,7 @@ class AppProvider extends ChangeNotifier {
   Future<void> setMonthlyIncome(double amount) async {
     final income = Income(
       id: currentIncome?.id ?? _uuid.v4(),
-      month: currentMonth,
+      month: selectedMonth,
       amount: amount,
       note: currentIncome?.note,
       createdAt: currentIncome?.createdAt ?? DateTime.now(),
@@ -256,7 +284,8 @@ class AppProvider extends ChangeNotifier {
     bool active = true,
   }) async {
     final repo = _repository;
-    final debtId = id ?? (repo is LocalFinanceRepository ? repo.generateId() : _uuid.v4());
+    final debtId =
+        id ?? (repo is LocalFinanceRepository ? repo.generateId() : _uuid.v4());
     final existing = id != null ? await _repository.getDebtById(id) : null;
 
     final debt = Debt(
@@ -276,9 +305,9 @@ class AppProvider extends ChangeNotifier {
 
     if (existing == null) {
       final payment = Payment(
-        id: '$debtId-$currentMonth',
+        id: '$debtId-$selectedMonth',
         debtId: debtId,
-        month: currentMonth,
+        month: selectedMonth,
         amount: defaultAmount,
         status: PaymentStatus.unpaid,
         updatedAt: DateTime.now(),

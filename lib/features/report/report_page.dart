@@ -9,6 +9,7 @@ import '../../core/utils/month_utils.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/loading_overlay.dart';
 import '../../shared/widgets/page_header.dart';
+import 'widgets/expense_trend_section.dart';
 
 class ReportPage extends StatelessWidget {
   const ReportPage({super.key});
@@ -25,7 +26,7 @@ class ReportPage extends StatelessWidget {
         }
 
         final categoryTotals = provider.categoryTotals;
-        final trend = provider.lastSixMonthTrend;
+        final trendPoints = provider.lastSixMonthTrendPoints;
         final topDebts = provider.topDebts;
 
         return Scaffold(
@@ -36,7 +37,7 @@ class ReportPage extends StatelessWidget {
               children: [
                 PageHeader(
                   title: 'รายงาน',
-                  subtitle: MonthUtils.thaiMonthYear(),
+                  subtitle: MonthUtils.thaiMonthYearCeLabel(provider.selectedMonth),
                 ),
                 const SizedBox(height: 16),
                 _InsightBanner(
@@ -77,7 +78,10 @@ class ReportPage extends StatelessWidget {
                     Expanded(
                       child: _SummaryCard(
                         label: 'รายได้คงเหลือ',
-                        value: CurrencyFormatter.format(provider.remainingIncome),
+                        value: CurrencyFormatter.format(
+                          provider.remainingIncome,
+                          showSign: true,
+                        ),
                         color: AppColors.primary,
                       ),
                     ),
@@ -106,67 +110,7 @@ class ReportPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
-                Text(
-                  'แนวโน้มรายจ่าย 6 เดือน',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                AppCard(
-                  child: SizedBox(
-                    height: 220,
-                    child: LineChart(
-                      LineChartData(
-                        gridData: const FlGridData(show: true, drawVerticalLine: false),
-                        titlesData: FlTitlesData(
-                          leftTitles: const AxisTitles(
-                            sideTitles: SideTitles(showTitles: false),
-                          ),
-                          rightTitles: const AxisTitles(
-                            sideTitles: SideTitles(showTitles: false),
-                          ),
-                          topTitles: const AxisTitles(
-                            sideTitles: SideTitles(showTitles: false),
-                          ),
-                          bottomTitles: AxisTitles(
-                            sideTitles: SideTitles(
-                              showTitles: true,
-                              getTitlesWidget: (value, meta) {
-                                final labels = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.'];
-                                final index = value.toInt();
-                                if (index < 0 || index >= labels.length) {
-                                  return const SizedBox.shrink();
-                                }
-                                return Text(
-                                  labels[index],
-                                  style: const TextStyle(fontSize: 11),
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                        borderData: FlBorderData(show: false),
-                        lineBarsData: [
-                          LineChartBarData(
-                            isCurved: true,
-                            color: AppColors.primary,
-                            barWidth: 3,
-                            dotData: const FlDotData(show: true),
-                            belowBarData: BarAreaData(
-                              show: true,
-                              color: AppColors.primary.withValues(alpha: 0.12),
-                            ),
-                            spots: [
-                              for (var i = 0; i < trend.length; i++)
-                                FlSpot(i.toDouble(), trend[i] / 1000),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+                ExpenseTrendSection(points: trendPoints),
                 const SizedBox(height: 20),
                 Text(
                   'หนี้สูงสุด 5 อันดับ',
@@ -302,9 +246,9 @@ class _SummaryCard extends StatelessWidget {
         children: [
           Text(
             label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: AppColors.textSecondary,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 8),
           Text(

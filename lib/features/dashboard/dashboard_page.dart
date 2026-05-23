@@ -7,13 +7,39 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/month_utils.dart';
 import '../../shared/widgets/loading_overlay.dart';
-import 'widgets/dashboard_header.dart';
+import '../../shared/widgets/month_picker_sheet.dart';
 import 'widgets/main_summary_card.dart';
 import 'widgets/quick_stats_row.dart';
 import 'widgets/upcoming_debt_list.dart';
 
-class DashboardPage extends StatelessWidget {
+class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
+
+  @override
+  State<DashboardPage> createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends State<DashboardPage> {
+  final _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickMonth(BuildContext context, AppProvider provider) async {
+    final picked = await showMonthPickerSheet(
+      context,
+      selectedMonthKey: provider.selectedMonth,
+    );
+
+    if (picked == null || !context.mounted) {
+      return;
+    }
+
+    await provider.setSelectedMonth(picked);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,15 +62,40 @@ class DashboardPage extends StatelessWidget {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: Container(
-                  height: 260,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0xFF2F6BFF), Color(0xFF1746C8)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
+                child: AnimatedBuilder(
+                  animation: _scrollController,
+                  builder: (context, _) {
+                    final offset = _scrollController.hasClients
+                        ? _scrollController.offset
+                        : 0.0;
+                    final scrollProgress = (offset / 72.0).clamp(0.0, 1.0);
+
+                    return Container(
+                      height: 260,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Color.lerp(
+                              const Color(0xFF2F6BFF),
+                              Colors.white,
+                              scrollProgress,
+                            )!,
+                            Color.lerp(
+                              const Color(0xFF1746C8),
+                              Colors.white,
+                              scrollProgress,
+                            )!,
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: const BorderRadius.only(
+                          bottomLeft: Radius.circular(24),
+                          bottomRight: Radius.circular(24),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
               RefreshIndicator(
@@ -52,10 +103,11 @@ class DashboardPage extends StatelessWidget {
                 backgroundColor: AppColors.primary,
                 onRefresh: provider.refresh,
                 child: SingleChildScrollView(
+                  controller: _scrollController,
                   physics: const AlwaysScrollableScrollPhysics(),
                   child: Padding(
                     padding: EdgeInsets.only(
-                      top: topPadding + 20,
+                      top: topPadding + 126,
                       left: 16,
                       right: 16,
                       bottom: 24,
@@ -63,21 +115,6 @@ class DashboardPage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        DashboardHeader(
-                          title: 'เงินพอมั้ย',
-                          subtitle: MonthUtils.thaiMonthYear(),
-                          lightText: true,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'รู้ก่อนจ่าย ไม่พลาดหนี้',
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(
-                                color: Colors.white.withValues(alpha: 0.9),
-                                fontWeight: FontWeight.w500,
-                              ),
-                        ),
-                        const SizedBox(height: 20),
                         MainSummaryCard(
                           income: provider.currentIncome?.amount.round() ?? 0,
                           totalDebt: provider.totalDebt.round(),
@@ -123,10 +160,146 @@ class DashboardPage extends StatelessWidget {
                   ),
                 ),
               ),
+              _PinnedDashboardHeader(
+                controller: _scrollController,
+                topPadding: topPadding,
+                monthLabel: MonthUtils.thaiMonthYearCeLabel(provider.selectedMonth),
+                onMonthTap: () => _pickMonth(context, provider),
+              ),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+class _PinnedDashboardHeader extends StatelessWidget {
+  const _PinnedDashboardHeader({
+    required this.controller,
+    required this.topPadding,
+    required this.monthLabel,
+    required this.onMonthTap,
+  });
+
+  final ScrollController controller;
+  final double topPadding;
+  final String monthLabel;
+  final VoidCallback onMonthTap;
+
+  static const _fadeDistance = 72.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final offset = controller.hasClients ? controller.offset : 0.0;
+        final scrollProgress = (offset / _fadeDistance).clamp(0.0, 1.0);
+        final detailOpacity = 1.0 - scrollProgress;
+
+        return Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: Container(
+            padding: EdgeInsets.fromLTRB(16, topPadding + 20, 16, 12),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  const Color(0xFF2F6BFF).withValues(alpha: scrollProgress),
+                  const Color(0xFF1746C8).withValues(alpha: scrollProgress),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IgnorePointer(
+                  child: Text(
+                    'เงินพอมั้ย',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: IgnorePointer(
+                        child: Opacity(
+                          opacity: detailOpacity,
+                          child: Text(
+                            'รู้ก่อนจ่าย ไม่พลาดหนี้',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _MonthSelectorButton(
+                      label: monthLabel,
+                      onTap: onMonthTap,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _MonthSelectorButton extends StatelessWidget {
+  const _MonthSelectorButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(width: 2),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                color: Colors.white.withValues(alpha: 0.9),
+                size: 22,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -176,7 +349,7 @@ class _IncomeBanner extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'รายได้คงเหลือ ${CurrencyFormatter.format(remaining)}',
+                  'รายได้คงเหลือ ${CurrencyFormatter.format(remaining, showSign: true)}',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: AppColors.textSecondary,
                   ),
