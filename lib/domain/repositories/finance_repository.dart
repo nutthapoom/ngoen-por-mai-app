@@ -15,6 +15,8 @@ abstract class FinanceRepository {
 
   Future<List<Payment>> getPaymentsForMonth(String month);
 
+  Future<List<Payment>> getAllPayments();
+
   Future<List<Payment>> getPaymentsForDebt(String debtId);
 
   Future<Payment> savePayment(Payment payment);

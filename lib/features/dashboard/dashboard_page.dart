@@ -4,10 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../../app/providers/app_provider.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/month_utils.dart';
 import '../../shared/widgets/loading_overlay.dart';
-import '../../shared/widgets/month_picker_sheet.dart';
 import 'widgets/main_summary_card.dart';
 import 'widgets/quick_stats_row.dart';
 import 'widgets/upcoming_debt_list.dart';
@@ -21,24 +19,66 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   final _scrollController = ScrollController();
+  final _monthScrollController = ScrollController();
+  late final List<DateTime> _monthChips;
+  late final String _currentMonthKey;
+  bool _didAutoScrollToCurrentMonth = false;
+
+  static const _monthChipWidth = 74.0;
+  static const _monthChipGap = 10.0;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    final currentMonth = DateTime(now.year, now.month);
+    _currentMonthKey = MonthUtils.monthKeyFromDate(currentMonth);
+    _monthChips = List.generate(
+      21,
+      (index) => DateTime(currentMonth.year, currentMonth.month - 10 + index),
+    );
+  }
 
   @override
   void dispose() {
     _scrollController.dispose();
+    _monthScrollController.dispose();
     super.dispose();
   }
 
-  Future<void> _pickMonth(BuildContext context, AppProvider provider) async {
-    final picked = await showMonthPickerSheet(
-      context,
-      selectedMonthKey: provider.selectedMonth,
-    );
-
-    if (picked == null || !context.mounted) {
+  void _scrollMonthToKey(String monthKey) {
+    if (!_monthScrollController.hasClients) {
       return;
     }
 
-    await provider.setSelectedMonth(picked);
+    final index = _monthChips.indexWhere(
+      (month) => MonthUtils.monthKeyFromDate(month) == monthKey,
+    );
+    if (index < 0) {
+      return;
+    }
+
+    final viewportWidth = _monthScrollController.position.viewportDimension;
+    final itemExtent = _monthChipWidth + _monthChipGap;
+    final targetOffset =
+        (index * itemExtent) - (viewportWidth - _monthChipWidth) / 2;
+    final clampedOffset = targetOffset
+        .clamp(
+          _monthScrollController.position.minScrollExtent,
+          _monthScrollController.position.maxScrollExtent,
+        )
+        .toDouble();
+
+    _monthScrollController.animateTo(
+      clampedOffset,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Future<void> _selectMonth(AppProvider provider, String monthKey) async {
+    _scrollMonthToKey(monthKey);
+    await provider.setSelectedMonth(monthKey);
   }
 
   @override
@@ -47,56 +87,28 @@ class _DashboardPageState extends State<DashboardPage> {
       builder: (context, provider, _) {
         if (provider.isLoading) {
           return const Scaffold(
-            backgroundColor: AppColors.background,
+            backgroundColor: Colors.white,
             body: LoadingOverlay(),
           );
         }
 
         final topPadding = MediaQuery.of(context).padding.top;
+        if (!_didAutoScrollToCurrentMonth) {
+          _didAutoScrollToCurrentMonth = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _scrollMonthToKey(_currentMonthKey);
+          });
+        }
 
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: Colors.white,
           body: Stack(
             children: [
               Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
-                child: AnimatedBuilder(
-                  animation: _scrollController,
-                  builder: (context, _) {
-                    final offset = _scrollController.hasClients
-                        ? _scrollController.offset
-                        : 0.0;
-                    final scrollProgress = (offset / 72.0).clamp(0.0, 1.0);
-
-                    return Container(
-                      height: 260,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            Color.lerp(
-                              const Color(0xFF2F6BFF),
-                              Colors.white,
-                              scrollProgress,
-                            )!,
-                            Color.lerp(
-                              const Color(0xFF1746C8),
-                              Colors.white,
-                              scrollProgress,
-                            )!,
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: const BorderRadius.only(
-                          bottomLeft: Radius.circular(24),
-                          bottomRight: Radius.circular(24),
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                child: Container(height: 260, color: Colors.white),
               ),
               RefreshIndicator(
                 color: Colors.white,
@@ -107,7 +119,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   child: Padding(
                     padding: EdgeInsets.only(
-                      top: topPadding + 126,
+                      top: topPadding + 152,
                       left: 16,
                       right: 16,
                       bottom: 24,
@@ -116,43 +128,48 @@ class _DashboardPageState extends State<DashboardPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         MainSummaryCard(
-                          income: provider.currentIncome?.amount.round() ?? 0,
-                          totalDebt: provider.totalDebt.round(),
-                          paidAmount: provider.paidAmount.round(),
-                          remainingAmount: provider.remainingIncome.round(),
+                          totalAmount: provider.totalDebt.round(),
+                          paidPercent: provider.paymentProgressPercent.round(),
+                          itemCount: provider.activeDebtCount,
+                          categoryTotals: provider.categoryTotals,
+                          isMoneyEnough: provider.isMoneyEnough,
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
                         QuickStatsRow(
                           stats: [
                             QuickStatData(
                               title: 'ต้องจ่ายเดือนนี้',
                               amount: provider.monthlyPayable.round(),
-                              icon: Icons.receipt_long_rounded,
+                              icon: Icons.account_balance_wallet_outlined,
                               color: AppColors.primary,
                             ),
                             QuickStatData(
                               title: 'จ่ายแล้ว',
                               amount: provider.paidAmount.round(),
-                              icon: Icons.check_circle_rounded,
+                              icon: Icons.check_circle_outline_rounded,
                               color: AppColors.success,
                             ),
                             QuickStatData(
-                              title: 'เลยกำหนด',
-                              amount: provider.overdueAmount.round(),
-                              icon: Icons.warning_rounded,
-                              color: AppColors.danger,
+                              title: 'ค้างจ่าย',
+                              amount: provider.pendingAmount.round(),
+                              icon: Icons.schedule_rounded,
+                              color: AppColors.warning,
+                            ),
+                            QuickStatData(
+                              title: 'เงินเดือนเหลือ',
+                              amount: provider.remainingIncome.round(),
+                              icon: Icons.savings_outlined,
+                              color: provider.remainingIncome < 0
+                                  ? AppColors.danger
+                                  : const Color(0xFF8B5CF6),
+                              showSign: true,
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
-                        _IncomeBanner(
-                          remaining: provider.remainingIncome,
-                          insight: provider.insightText,
-                          isEnough: provider.isMoneyEnough,
-                        ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
                         UpcomingDebtList(
                           debts: provider.upcomingDebts,
+                          selectedMonth: provider.selectedMonth,
                           onDebtTap: (id) => context.push('/debt/$id'),
                         ),
                       ],
@@ -161,10 +178,11 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
               ),
               _PinnedDashboardHeader(
-                controller: _scrollController,
+                monthScrollController: _monthScrollController,
                 topPadding: topPadding,
-                monthLabel: MonthUtils.thaiMonthYearCeLabel(provider.selectedMonth),
-                onMonthTap: () => _pickMonth(context, provider),
+                months: _monthChips,
+                selectedMonthKey: provider.selectedMonth,
+                onMonthTap: (monthKey) => _selectMonth(provider, monthKey),
               ),
             ],
           ),
@@ -176,188 +194,169 @@ class _DashboardPageState extends State<DashboardPage> {
 
 class _PinnedDashboardHeader extends StatelessWidget {
   const _PinnedDashboardHeader({
-    required this.controller,
+    required this.monthScrollController,
     required this.topPadding,
-    required this.monthLabel,
+    required this.months,
+    required this.selectedMonthKey,
     required this.onMonthTap,
   });
 
-  final ScrollController controller;
+  final ScrollController monthScrollController;
   final double topPadding;
-  final String monthLabel;
-  final VoidCallback onMonthTap;
-
-  static const _fadeDistance = 72.0;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) {
-        final offset = controller.hasClients ? controller.offset : 0.0;
-        final scrollProgress = (offset / _fadeDistance).clamp(0.0, 1.0);
-        final detailOpacity = 1.0 - scrollProgress;
-
-        return Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: Container(
-            padding: EdgeInsets.fromLTRB(16, topPadding + 20, 16, 12),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  const Color(0xFF2F6BFF).withValues(alpha: scrollProgress),
-                  const Color(0xFF1746C8).withValues(alpha: scrollProgress),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IgnorePointer(
-                  child: Text(
-                    'เงินพอมั้ย',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: IgnorePointer(
-                        child: Opacity(
-                          opacity: detailOpacity,
-                          child: Text(
-                            'รู้ก่อนจ่าย ไม่พลาดหนี้',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  fontWeight: FontWeight.w500,
-                                ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _MonthSelectorButton(
-                      label: monthLabel,
-                      onTap: onMonthTap,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _MonthSelectorButton extends StatelessWidget {
-  const _MonthSelectorButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
+  final List<DateTime> months;
+  final String selectedMonthKey;
+  final ValueChanged<String> onMonthTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.14),
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(16, topPadding + 20, 16, 12),
+        color: Colors.white,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IgnorePointer(
+              child: Text(
+                'สรุปภาพรวม',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-              const SizedBox(width: 2),
-              Icon(
-                Icons.keyboard_arrow_down_rounded,
-                color: Colors.white.withValues(alpha: 0.9),
-                size: 22,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 12),
+            _MonthChipScroller(
+              controller: monthScrollController,
+              months: months,
+              selectedMonthKey: selectedMonthKey,
+              onMonthTap: onMonthTap,
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _IncomeBanner extends StatelessWidget {
-  const _IncomeBanner({
-    required this.remaining,
-    required this.insight,
-    required this.isEnough,
+class _MonthChipScroller extends StatelessWidget {
+  const _MonthChipScroller({
+    required this.controller,
+    required this.months,
+    required this.selectedMonthKey,
+    required this.onMonthTap,
   });
 
-  final double remaining;
-  final String insight;
-  final bool isEnough;
+  final ScrollController controller;
+  final List<DateTime> months;
+  final String selectedMonthKey;
+  final ValueChanged<String> onMonthTap;
 
   @override
   Widget build(BuildContext context) {
-    final color = isEnough ? AppColors.success : AppColors.danger;
+    return SizedBox(
+      height: 76,
+      child: ListView.separated(
+        controller: controller,
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        itemCount: months.length,
+        separatorBuilder: (context, index) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final month = months[index];
+          final monthKey = MonthUtils.monthKeyFromDate(month);
+          final isSelected = monthKey == selectedMonthKey;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            isEnough
-                ? Icons.sentiment_satisfied_alt_rounded
-                : Icons.warning_amber_rounded,
-            color: color,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
+          return SizedBox(
+            width: _DashboardPageState._monthChipWidth,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  insight,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w800,
-                  ),
+                _MonthChip(
+                  month: month,
+                  isSelected: isSelected,
+                  onTap: () => onMonthTap(monthKey),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'รายได้คงเหลือ ${CurrencyFormatter.format(remaining, showSign: true)}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
+                const SizedBox(height: 6),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: isSelected ? 10 : 0,
+                  height: 10,
+                  decoration: const BoxDecoration(
+                    color: AppColors.primary,
+                    shape: BoxShape.circle,
                   ),
                 ),
               ],
             ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _MonthChip extends StatelessWidget {
+  const _MonthChip({
+    required this.month,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final DateTime month;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isSelected ? Colors.white : AppColors.textPrimary;
+    final borderColor = isSelected
+        ? AppColors.primary
+        : AppColors.border.withValues(alpha: 0.85);
+
+    return Material(
+      color: isSelected ? AppColors.primary : Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      elevation: isSelected ? 4 : 1,
+      shadowColor: isSelected
+          ? AppColors.primary.withValues(alpha: 0.28)
+          : Colors.black.withValues(alpha: 0.08),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          height: 58,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: borderColor),
           ),
-        ],
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                MonthUtils.thaiMonthShort(month),
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: textColor,
+                  fontWeight: FontWeight.w800,
+                  height: 1.05,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '${month.year}',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: textColor.withValues(alpha: isSelected ? 0.92 : 0.8),
+                  fontWeight: FontWeight.w700,
+                  height: 1.05,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

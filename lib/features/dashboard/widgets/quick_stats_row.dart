@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/currency_formatter.dart';
 
 class QuickStatData {
   const QuickStatData({
@@ -8,12 +9,14 @@ class QuickStatData {
     required this.amount,
     required this.icon,
     required this.color,
+    this.showSign = false,
   });
 
   final String title;
   final int amount;
   final IconData icon;
   final Color color;
+  final bool showSign;
 }
 
 class QuickStatsRow extends StatelessWidget {
@@ -23,204 +26,97 @@ class QuickStatsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final useCompactLayout = constraints.maxWidth < 360;
-
-        if (useCompactLayout) {
-          return Column(
-            children: [
-              for (final stat in stats) ...[
-                _QuickStatCard(stat: stat, isCompact: false),
-                if (stat != stats.last) const SizedBox(height: 12),
-              ],
-            ],
-          );
-        }
-
-        return Row(
-          children: [
-            for (final stat in stats) ...[
-              Expanded(child: _QuickStatCard(stat: stat, isCompact: true)),
-              if (stat != stats.last) const SizedBox(width: 12),
-            ],
+    return SizedBox(
+      height: 118,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final stat in stats) ...[
+            Expanded(child: _QuickStatCard(stat: stat)),
+            if (stat != stats.last) const SizedBox(width: 6),
           ],
-        );
-      },
+        ],
+      ),
     );
   }
 }
 
 class _QuickStatCard extends StatelessWidget {
-  const _QuickStatCard({required this.stat, required this.isCompact});
+  const _QuickStatCard({required this.stat});
 
   final QuickStatData stat;
-  final bool isCompact;
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final amountText = CurrencyFormatter.format(
+      stat.amount,
+      showSign: stat.showSign,
+      suffix: '',
+    );
+
     return Container(
-      width: double.infinity,
-      constraints: BoxConstraints(minHeight: isCompact ? 132 : 96),
-      padding: EdgeInsets.all(isCompact ? 14 : 16),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 14,
-            offset: const Offset(0, 8),
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
-      child: isCompact
-          ? _buildCompactContent(context)
-          : _buildWideContent(context),
-    );
-  }
-
-  Widget _buildCompactContent(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _StatIcon(stat: stat),
-        const SizedBox(height: 20),
-        _StatusIndicator(color: stat.color),
-        const SizedBox(height: 8),
-        Text(
-          stat.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: textTheme.labelMedium?.copyWith(
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w600,
+      child: Column(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: stat.color.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(stat.icon, size: 15, color: stat.color),
           ),
-        ),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            _formatAmount(stat.amount),
-            maxLines: 1,
-            style: textTheme.titleMedium?.copyWith(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0,
+          const SizedBox(height: 7),
+          SizedBox(
+            height: 24,
+            child: Text(
+              stat.title,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.labelSmall?.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
+                fontSize: 10,
+                height: 1.12,
+              ),
             ),
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildWideContent(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Row(
-      children: [
-        _StatIcon(stat: stat),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  _StatusIndicator(color: stat.color),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      stat.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.labelMedium?.copyWith(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
+          const Spacer(),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              amountText,
+              style: textTheme.labelMedium?.copyWith(
+                color: stat.color,
+                fontWeight: FontWeight.w800,
+                fontSize: 11,
+                height: 1,
               ),
-              const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  _formatAmount(stat.amount),
-                  maxLines: 1,
-                  style: textTheme.titleMedium?.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-      ],
-    );
-  }
-
-  String _formatAmount(int amount) {
-    final digits = amount.toString();
-    final buffer = StringBuffer();
-
-    for (var i = 0; i < digits.length; i += 1) {
-      final positionFromEnd = digits.length - i;
-      buffer.write(digits[i]);
-      if (positionFromEnd > 1 && positionFromEnd % 3 == 1) {
-        buffer.write(',');
-      }
-    }
-
-    return '${buffer.toString()} บาท';
-  }
-}
-
-class _StatIcon extends StatelessWidget {
-  const _StatIcon({required this.stat});
-
-  final QuickStatData stat;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 38,
-      height: 38,
-      decoration: BoxDecoration(
-        color: stat.color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Icon(stat.icon, size: 21, color: stat.color),
-    );
-  }
-}
-
-class _StatusIndicator extends StatelessWidget {
-  const _StatusIndicator({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 8,
-      height: 8,
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.24),
-            blurRadius: 8,
-            spreadRadius: 1,
+          Text(
+            'บาท',
+            style: textTheme.labelSmall?.copyWith(
+              color: stat.color,
+              fontWeight: FontWeight.w600,
+              fontSize: 9,
+              height: 1,
+            ),
           ),
         ],
       ),

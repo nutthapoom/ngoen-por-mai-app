@@ -108,7 +108,7 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
             physics: const NeverScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
             itemCount: visibleMonths.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
+            separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final month = visibleMonths[index];
               final monthKey = MonthUtils.monthKeyFromDate(month);

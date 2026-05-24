@@ -114,26 +114,29 @@ class AppProvider extends ChangeNotifier {
       .where((item) => item.status == PaymentStatus.unpaid)
       .fold(0, (sum, item) => sum + item.amount);
 
+  double get pendingAmount => totalDebt - paidAmount;
+
   double get overdueAmount => activeDebtItems
       .where((item) => item.status == PaymentStatus.overdue)
       .fold(0, (sum, item) => sum + item.amount);
 
   double get monthlyPayable => totalDebt;
 
+  int get activeDebtCount => debts.where((debt) => debt.active).length;
+
+  double get paymentProgressPercent =>
+      totalDebt == 0 ? 0 : (paidAmount / totalDebt) * 100;
+
   double get remainingIncome => (currentIncome?.amount ?? 0) - totalDebt;
 
   bool get isMoneyEnough => remainingIncome >= 0;
 
   String get insightText =>
-      isMoneyEnough ? 'เดือนนี้เงินพอ' : 'เดือนนี้เงินไม่พอ';
+      isMoneyEnough ? 'เดือนนี้เงินเหลือ' : 'เดือนนี้เงินไม่พอ';
 
   List<DebtWithPayment> get upcomingDebts {
     return activeDebtItems
-        .where(
-          (item) =>
-              item.status != PaymentStatus.paid &&
-              item.status != PaymentStatus.overdue,
-        )
+        .where((item) => item.status != PaymentStatus.paid)
         .take(5)
         .toList();
   }
@@ -208,8 +211,9 @@ class AppProvider extends ChangeNotifier {
   }
 
   double expenseTotalForMonth(String monthKey) {
-    final stored =
-        allPayments.where((payment) => payment.month == monthKey).toList();
+    final stored = allPayments
+        .where((payment) => payment.month == monthKey)
+        .toList();
     if (stored.isNotEmpty) {
       return stored.fold<double>(0, (sum, payment) => sum + payment.amount);
     }

@@ -130,6 +130,12 @@ class LocalFinanceRepository implements FinanceRepository {
   }
 
   @override
+  Future<List<Payment>> getAllPayments() async {
+    await init();
+    return [..._payments];
+  }
+
+  @override
   Future<List<Payment>> getPaymentsForDebt(String debtId) async {
     await init();
     return _payments.where((payment) => payment.debtId == debtId).toList()
