@@ -11,6 +11,7 @@ import '../../data/models/month_trend_point.dart';
 import '../../data/models/payment.dart';
 import '../../data/models/payment_status.dart';
 import '../../data/repositories/local_finance_repository.dart';
+import '../../data/services/google_sheets_service.dart';
 import '../../domain/repositories/finance_repository.dart';
 
 enum DebtFilter { all, unpaid, paid, overdue }
@@ -274,6 +275,37 @@ class AppProvider extends ChangeNotifier {
     );
 
     await _repository.savePayment(updated);
+    await refresh();
+  }
+
+  Future<void> uploadToGoogleSheets(GoogleSheetsService sheetsService) async {
+    await sheetsService.pushDebts(debts);
+    await sheetsService.pushPayments(allPayments);
+    final income = currentIncome;
+    if (income != null) {
+      await sheetsService.pushIncome(income);
+    }
+  }
+
+  Future<void> downloadFromGoogleSheets(
+    GoogleSheetsService sheetsService,
+  ) async {
+    final syncedDebts = await sheetsService.pullDebts();
+    final syncedPayments = await sheetsService.pullPayments();
+    final syncedIncome = await sheetsService.pullIncome(selectedMonth);
+
+    for (final debt in syncedDebts) {
+      await _repository.saveDebt(debt);
+    }
+
+    for (final payment in syncedPayments) {
+      await _repository.savePayment(payment);
+    }
+
+    if (syncedIncome != null) {
+      await _repository.saveIncome(syncedIncome);
+    }
+
     await refresh();
   }
 
